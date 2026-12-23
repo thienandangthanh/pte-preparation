@@ -1,12 +1,21 @@
 name: Dependency behaviour tests
 
-# Report only: installs the PR's exact uv.lock and runs the real audio pipeline with it.
+# Report only: installs the exact uv.lock of a PR or of main and runs the real audio pipeline with it.
 # See docs/dependency-behaviour-tests.md.
 
 on:
   workflow_dispatch:
   # Never pull_request_target: this job runs code from the packages the PR brings in.
   pull_request:
+    paths:
+      - uv.lock
+      - pyproject.toml
+      - "*.py"
+      - "tests/**"
+      - .github/workflows/dependency-behaviour-tests.yml
+  # Tests what landed on main: a PR's own branch may lack updates merged from other PRs.
+  push:
+    branches: [main]
     paths:
       - uv.lock
       - pyproject.toml

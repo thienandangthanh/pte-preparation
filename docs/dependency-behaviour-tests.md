@@ -2,7 +2,8 @@
 
 Every pull request that changes `uv.lock`, `pyproject.toml`, a Python script, the tests or the workflow
 gets a pass/fail check named `audio-pipeline`. It installs that PR's exact `uv.lock` on a GitHub runner and
-runs the real audio pipeline with it. You can also start it by hand: Actions → "Dependency behaviour
+runs the real audio pipeline with it. The same check runs on `main` after a push that changes any of those
+files; a newer push cancels a run still in progress. You can also start it by hand: Actions → "Dependency behaviour
 tests" → "Run workflow".
 
 The check only reports. A red check does not block a merge.
