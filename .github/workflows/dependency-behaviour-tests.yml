@@ -1,0 +1,66 @@
+name: Dependency behaviour tests
+
+# Report only: installs the PR's exact uv.lock and runs the real audio pipeline with it.
+# See docs/dependency-behaviour-tests.md.
+
+on:
+  workflow_dispatch:
+  # Never pull_request_target: this job runs code from the packages the PR brings in.
+  pull_request:
+    paths:
+      - uv.lock
+      - pyproject.toml
+      - "*.py"
+      - "tests/**"
+      - .github/workflows/dependency-behaviour-tests.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audio-pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          # The environment is about half of GitHub's 10 GB cache limit.
+          enable-cache: false
+
+      - name: Install ffmpeg if missing
+        run: command -v ffmpeg || { sudo apt-get update && sudo apt-get install -y ffmpeg; }
+
+      - name: Install the locked environment
+        run: |
+          uv sync --locked
+          df -h .
+
+      # Tried three times so a brief network failure is not reported as a broken dependency.
+      # No cache between runs: it would hide breakage in the networking packages.
+      - name: Download the Kokoro model with the locked Hugging Face client
+        run: |
+          cat > "$RUNNER_TEMP/prefetch.py" <<'PY'
+          from huggingface_hub import hf_hub_download
+
+          voices = ["af_heart", "am_michael", "bf_emma", "bm_george", "af_bella", "am_adam"]
+          for name in ["config.json", "kokoro-v1_0.pth", *(f"voices/{v}.pt" for v in voices)]:
+              print(hf_hub_download("hexgrad/Kokoro-82M", name))
+          PY
+          for attempt in 1 2 3; do
+            uv run --frozen python "$RUNNER_TEMP/prefetch.py" && exit 0
+            echo "Attempt $attempt failed"
+            sleep 10
+          done
+          exit 1
+
+      - name: Run the behaviour tests
+        run: uv run --frozen --with pytest==9.0.2 pytest -v tests
