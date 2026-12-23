@@ -7,6 +7,9 @@ tests" → "Run workflow".
 
 The check only reports. A red check does not block a merge.
 
+It tests the PR's branch as it is, not merged with `main`. A Dependabot branch created before this check
+existed has no tests in it yet: comment `@dependabot rebase` on that PR first.
+
 ## What is checked
 
 - The lockfile is current, installs unchanged, and the tests run with exactly those versions.
